@@ -59,7 +59,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> loadArchive() async {
     final text = await Native.read('archive.json');
-    archive = _safe(() => parseItemMap(text), archive ?? <NewsItem>[])
+    archive = _safe<List<NewsItem>>(() => parseItemMap(text), archive ?? <NewsItem>[])
       ..sort((a, b) => (b.publishedAt ?? DateTime(0)).compareTo(a.publishedAt ?? DateTime(0)));
     notifyListeners();
   }
