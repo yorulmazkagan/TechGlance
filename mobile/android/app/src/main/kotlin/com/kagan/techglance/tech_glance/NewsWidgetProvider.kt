@@ -1,102 +1,77 @@
 package com.kagan.techglance.tech_glance
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
-import android.content.SharedPreferences
-import android.net.Uri
-import android.widget.RemoteViews
 import android.content.Intent
-import android.widget.RemoteViewsService
-import android.util.Log
-import es.antonborri.home_widget.HomeWidgetProvider
-import es.antonborri.home_widget.HomeWidgetLaunchIntent
-import org.json.JSONArray
-import org.json.JSONObject
-import java.util.ArrayList
+import android.net.Uri
+import android.text.format.DateUtils
+import android.widget.RemoteViews
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
-class NewsWidgetProvider : HomeWidgetProvider() {
-    override fun onUpdate(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray,
-        widgetData: SharedPreferences
-    ) {
-        appWidgetIds.forEach { widgetId ->
-            val views = RemoteViews(context.packageName, R.layout.widget_layout).apply {
-                val intent = Intent(context, NewsWidgetService::class.java).apply {
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-                    data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
-                }
-                setRemoteAdapter(R.id.widget_list_view, intent)
-                setEmptyView(R.id.widget_list_view, R.id.empty_view)
-
-                val pendingIntent = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java)
-                setOnClickPendingIntent(R.id.header_container, pendingIntent)
-
-                setOnClickPendingIntent(R.id.refresh_btn, pendingIntent)
-            }
-            
-            appWidgetManager.notifyAppWidgetViewDataChanged(widgetId, R.id.widget_list_view)
-            appWidgetManager.updateAppWidget(widgetId, views)
-        }
-    }
-}
-
-
-class NewsWidgetService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
-        return NewsRemoteViewsFactory(this.applicationContext)
-    }
-}
-
-class NewsRemoteViewsFactory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
-    private var newsList = ArrayList<JSONObject>()
-
-    override fun onCreate() {}
-
-    override fun onDataSetChanged() {
-        newsList.clear()
-        Log.d("TechGlanceWidget", "Refeshing widget data...")
-
-        try {
-            val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            val jsonString = prefs.getString("flutter.cached_news", "[]")
-            
-            if (jsonString != null && jsonString != "null" && jsonString != "[]") {
-                val jsonArray = JSONArray(jsonString)
-                for (i in 0 until jsonArray.length()) {
-                    newsList.add(jsonArray.getJSONObject(i))
-                }
-                Log.d("TechGlanceWidget", "Loaded ${newsList.size} articles.")
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+class NewsWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        ids.forEach { update(context, manager, it) }
     }
 
-    override fun onDestroy() { newsList.clear() }
-    override fun getCount(): Int = newsList.size
-    override fun getLoadingView(): RemoteViews? = null
-    override fun getViewTypeCount(): Int = 1
-    override fun getItemId(position: Int): Long = position.toLong()
-    override fun hasStableIds(): Boolean = true
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_REFRESH) Work.enqueueSync(context)
+    }
 
-    override fun getViewAt(position: Int): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_item)
-        try {
-            val item = newsList[position]
-            views.setTextViewText(R.id.news_source, item.optString("source"))
-            views.setTextViewText(R.id.news_time, item.optString("time"))
-            views.setTextViewText(R.id.news_summary, item.optString("summary"))
-            
-            val fillInIntent = Intent().apply {
-                val url = item.optString("link")
-                data = Uri.parse(url)
-            }
-            views.setOnClickFillInIntent(R.id.news_summary, fillInIntent)
-        } catch (e: Exception) {
-            e.printStackTrace()
+    companion object {
+        const val ACTION_REFRESH = "com.kagan.techglance.WIDGET_REFRESH"
+        private const val MAX_ITEMS = 20
+        private val clock = DateTimeFormatter.ofPattern("HH:mm")
+
+        fun updateAll(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            manager.getAppWidgetIds(ComponentName(context, NewsWidgetProvider::class.java))
+                .forEach { update(context, manager, it) }
         }
-        return views
+
+        fun update(context: Context, manager: AppWidgetManager, widgetId: Int) {
+            val pkg = context.packageName
+            val store = Store(context)
+            val views = RemoteViews(pkg, R.layout.widget_layout)
+            val builder = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
+            val now = System.currentTimeMillis()
+            for (item in store.widgetItems(MAX_ITEMS)) {
+                val row = RemoteViews(pkg, R.layout.widget_item)
+                val published = Store.publishedMillis(item)
+                val time = if (published == null) "" else DateUtils.getRelativeTimeSpanString(
+                    published, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+                val hot = if (item.optInt("importance") >= 80) "● " else ""
+                row.setTextViewText(R.id.news_source, hot + item.optString("source"))
+                row.setTextViewText(R.id.news_time, time)
+                row.setTextViewText(R.id.news_summary, item.optString("summary").ifEmpty { item.optString("title") })
+                row.setOnClickFillInIntent(R.id.item_root, Intent().setData(Uri.parse(item.optString("url"))))
+                builder.addItem(item.optString("id").hashCode().toLong(), row)
+            }
+            views.setRemoteAdapter(R.id.widget_list_view, builder.build())
+            views.setEmptyView(R.id.widget_list_view, R.id.empty_view)
+            views.setPendingIntentTemplate(R.id.widget_list_view, PendingIntent.getActivity(
+                context, widgetId, Intent(Intent.ACTION_VIEW),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE))
+
+            val generated = store.latestGeneratedAt()
+            val stamp = runCatching {
+                clock.format(Instant.parse(generated).atZone(ZoneId.systemDefault()))
+            }.getOrDefault("")
+            views.setTextViewText(R.id.widget_updated, stamp)
+
+            val open = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            views.setOnClickPendingIntent(R.id.header_container, open)
+            val refresh = PendingIntent.getBroadcast(context, 2,
+                Intent(context, NewsWidgetProvider::class.java).setAction(ACTION_REFRESH),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            views.setOnClickPendingIntent(R.id.refresh_btn, refresh)
+            manager.updateAppWidget(widgetId, views)
+        }
     }
 }

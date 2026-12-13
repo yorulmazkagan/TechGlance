@@ -1,0 +1,2 @@
+-keep class com.kagan.techglance.tech_glance.** { *; }
+-dontwarn com.google.android.play.core.**
