@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import 'theme.dart';
 
 class VoteButtons extends StatelessWidget {
   const VoteButtons({super.key, required this.item, required this.state, this.size = 18});
@@ -17,13 +18,13 @@ class VoteButtons extends StatelessWidget {
       iconSize: size,
       visualDensity: VisualDensity.compact,
       onPressed: () => state.vote(item, value),
-      icon: Icon(active ? on : off, color: active ? color : Colors.white38),
+      icon: Icon(active ? on : off, color: active ? color : const Color(0xFF6F5E8C)),
     );
   }
 
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        _button(1, Icons.thumb_up, Icons.thumb_up_outlined, const Color(0xFF69F0AE), 'Beğendim, benzerleri üste çıksın'),
-        _button(-1, Icons.thumb_down, Icons.thumb_down_outlined, const Color(0xFFFF8A80), 'İlgimi çekmiyor'),
+        _button(1, Icons.thumb_up, Icons.thumb_up_outlined, neonCore, 'Beğendim, benzerleri üste çıksın'),
+        _button(-1, Icons.thumb_down, Icons.thumb_down_outlined, const Color(0xFFFF7A9C), 'İlgimi çekmiyor'),
       ]);
 }

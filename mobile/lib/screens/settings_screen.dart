@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../native.dart';
 import '../ui/links.dart';
 import 'status_screen.dart';
+import '../ui/theme.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.state});
@@ -139,7 +140,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onPressed: () => setState(() => topic.text = _randomTopic()),
               )),
           Text('Konu, sunucudaki FCM_TOPIC secret\'ı ile aynı olmalı.',
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54)),
+              style: theme.textTheme.bodySmall?.copyWith(color: muted)),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
@@ -167,7 +168,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text(
             'Bildirimlerin kapalı uygulamaya da ulaşması için üçü de gerekli: '
             'otomatik başlatma açık, pil tasarrufu "Kısıtlama yok", bildirim izni açık.',
-            style: theme.textTheme.bodySmall?.copyWith(color: Colors.white60),
+            style: theme.textTheme.bodySmall?.copyWith(color: muted),
           ),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -187,7 +188,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Text(
                     '${values.where((v) => v > 0).length} beğeni, ${values.where((v) => v < 0).length} beğenmeme. '
                     'Sıralama bunlara göre değişir.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: Colors.white60),
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
                   ),
                 ),
                 TextButton(

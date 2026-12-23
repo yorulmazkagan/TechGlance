@@ -75,7 +75,7 @@ object Notifier {
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setAutoCancel(true)
-            .setColor(0xFF448AFF.toInt())
+            .setColor(0xFFB14CFF.toInt())
 
     fun alert(context: Context, data: Map<String, String>) {
         val url = data["u"] ?: ""
@@ -83,7 +83,16 @@ object Notifier {
         val body = data["s"] ?: ""
         val id = (data["id"] ?: url).hashCode() and 0x0FFFFFFF
         val item = JSONObject().put("id", data["id"] ?: "").put("title", title).put("summary", body).put("url", url)
-        post(context, id, base(context, CH_BREAKING, title, body)
+        // Afiş çizilemezse düz metin bildirimi yine gösterilir.
+        val banner = runCatching { Banner.draw(context, title, body) }.getOrNull()
+        val builder = base(context, CH_BREAKING, title, body)
+        if (banner != null) {
+            builder.setStyle(Notification.BigPictureStyle().bigPicture(banner)
+                .setBigContentTitle("Çok önemli gelişme")
+                .setSummaryText("")
+                .setContentDescription("$title. $body"))
+        }
+        post(context, id, builder
             .setContentIntent(openUrl(context, url, id))
             .addAction(bookmarkAction(context, item, id))
             .build())

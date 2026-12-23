@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../ui/format.dart';
 import '../ui/item_tile.dart';
+import '../ui/theme.dart';
 
 String fold(String s) => s
     .replaceAll('İ', 'i')
@@ -68,7 +69,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             prefixIcon: const Icon(Icons.search),
             hintText: 'Son 30 günde ara (${all.length} haber)',
             filled: true,
-            fillColor: const Color(0xFF151515),
+            fillColor: plum,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
           ),
         ),
@@ -78,7 +79,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: Text('${matches.length} sonuç', style: const TextStyle(color: Colors.white54)),
+            child: Text('${matches.length} sonuç', style: const TextStyle(color: muted)),
           ),
         ),
       Expanded(child: ListView(children: rows)),

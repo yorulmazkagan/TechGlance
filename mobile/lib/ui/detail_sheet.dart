@@ -5,6 +5,7 @@ import '../models.dart';
 import '../native.dart';
 import 'format.dart';
 import 'links.dart';
+import 'theme.dart';
 import 'vote_buttons.dart';
 
 Future<void> showDetail(BuildContext context, NewsItem item, AppState state) {
@@ -13,7 +14,6 @@ Future<void> showDetail(BuildContext context, NewsItem item, AppState state) {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    backgroundColor: const Color(0xFF111111),
     builder: (_) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.6,
@@ -46,25 +46,24 @@ class _Detail extends StatelessWidget {
         Text(
           [item.source, categoryLabel(item.category), relativeTime(item.publishedAt)]
               .where((s) => s.isNotEmpty)
-              .join(' · '),
-          style: theme.textTheme.labelMedium?.copyWith(color: Colors.white60),
+              .join('   '),
+          style: theme.textTheme.labelMedium?.copyWith(color: neonCore),
         ),
         const SizedBox(height: 8),
-        Text(item.title, style: theme.textTheme.titleLarge),
+        Text(item.headline, style: theme.textTheme.headlineSmall?.copyWith(height: 1.25)),
         const SizedBox(height: 12),
-        if (item.summary.isNotEmpty && item.summary != item.title)
-          Text(item.summary, style: theme.textTheme.bodyLarge?.copyWith(height: 1.4)),
+        if (item.ai && item.summary != item.title) Text(item.title, style: theme.textTheme.bodySmall),
         if (!item.ai)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text('Özet henüz hazır değil; sonraki çalışmada denenecek.',
-                style: theme.textTheme.bodySmall?.copyWith(color: Colors.white38)),
+                style: theme.textTheme.bodySmall?.copyWith(color: muted)),
           ),
         if (item.confidence == 'low' && item.ai)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text('Kaynak metin kısaydı; özet başlığa dayanıyor.',
-                style: theme.textTheme.bodySmall?.copyWith(color: Colors.white38)),
+                style: theme.textTheme.bodySmall?.copyWith(color: muted)),
           ),
         if (details.isNotEmpty) ...[
           const SizedBox(height: 16),
@@ -72,7 +71,12 @@ class _Detail extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('•  '),
+                Container(
+                  width: 3,
+                  height: 18,
+                  margin: const EdgeInsets.only(right: 12, top: 2),
+                  decoration: BoxDecoration(color: neon, borderRadius: BorderRadius.circular(3)),
+                ),
                 Expanded(child: Text(d, style: theme.textTheme.bodyMedium?.copyWith(height: 1.4))),
               ]),
             ),
@@ -80,13 +84,13 @@ class _Detail extends StatelessWidget {
         if (item.alsoIn.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text('Ayrıca: ${item.alsoIn.join(', ')}',
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54)),
+              style: theme.textTheme.bodySmall?.copyWith(color: muted)),
         ],
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
             child: Text('Bu tür haberleri görmek ister misin?',
-                style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54)),
+                style: theme.textTheme.bodySmall?.copyWith(color: muted)),
           ),
           VoteButtons(item: item, state: state, size: 22),
         ]),

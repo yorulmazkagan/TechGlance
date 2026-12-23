@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../native.dart';
 import '../ui/format.dart';
+import '../ui/theme.dart';
 
 class StatusScreen extends StatefulWidget {
   const StatusScreen({super.key, required this.state});
@@ -30,7 +31,7 @@ class _StatusScreenState extends State<StatusScreen> {
   Widget _row(String label, String value, {bool ok = true}) => ListTile(
         dense: true,
         title: Text(label),
-        trailing: Text(value, style: TextStyle(color: ok ? Colors.white70 : Colors.orangeAccent)),
+        trailing: Text(value, style: TextStyle(color: ok ? muted : Colors.orangeAccent)),
       );
 
   @override

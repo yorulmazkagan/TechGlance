@@ -6,6 +6,7 @@ import '../native.dart';
 import '../ui/format.dart';
 import '../ui/item_tile.dart';
 import '../ui/links.dart';
+import '../ui/theme.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key, required this.state, required this.openSettings});
@@ -60,6 +61,7 @@ class _FeedScreenState extends State<FeedScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(children: [
                 ChoiceChip(
+                  avatar: const Icon(Icons.swap_vert, size: 16, color: neonCore),
                   label: Text(byScore ? 'Önemli' : 'En yeni'),
                   selected: true,
                   onSelected: (_) => setState(() => byScore = !byScore),
@@ -87,15 +89,14 @@ class _FeedScreenState extends State<FeedScreen> {
               child: Center(
                 child: Text(
                   feed == null ? 'Henüz haber yok. Aşağı çekerek yenile.' : 'Bu filtreye uyan haber yok.',
-                  style: const TextStyle(color: Colors.white54),
+                  style: const TextStyle(color: muted),
                 ),
               ),
             )
           else
-            SliverList.separated(
+            SliverList.builder(
               itemCount: items.length,
-              itemBuilder: (_, i) => ItemTile(item: items[i], state: s),
-              separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFF1E1E1E)),
+              itemBuilder: (_, i) => ItemTile(item: items[i], state: s, lead: i == 0 && byScore),
             ),
         ],
       ),
@@ -126,20 +127,20 @@ class _Header extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
-            child: Text(parts.join(' · '),
-                style: const TextStyle(color: Colors.white54, fontSize: 13)),
+            child: Text(parts.join(', '),
+                style: const TextStyle(color: muted, fontSize: 13)),
           ),
           if (state.syncing) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
           IconButton(
             tooltip: 'Sunucuyu şimdi çalıştır',
-            icon: const Icon(Icons.bolt, size: 20),
+            icon: const Icon(Icons.bolt, size: 20, color: neon),
             onPressed: () async {
               await Native.request('refresh');
               if (context.mounted) toast(context, 'Sunucu çalıştırıldı, 1–2 dk içinde güncellenir');
             },
           ),
         ]),
-        if (warn != null) Text(warn, style: const TextStyle(color: Colors.orangeAccent, fontSize: 13)),
+        if (warn != null) Text(warn, style: const TextStyle(color: Color(0xFFFFB86B), fontSize: 13)),
       ]),
     );
   }
@@ -163,7 +164,7 @@ class _Setup extends StatelessWidget {
           const Text(
             'GitHub kullanıcı adını, techglance-feed repo adını ve token\'ı girince haberler gelmeye başlar.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white60),
+            style: TextStyle(color: muted),
           ),
           const SizedBox(height: 20),
           FilledButton(onPressed: openSettings, child: const Text('Ayarları aç')),

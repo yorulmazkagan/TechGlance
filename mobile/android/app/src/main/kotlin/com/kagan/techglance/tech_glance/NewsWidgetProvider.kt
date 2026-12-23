@@ -70,8 +70,14 @@ class NewsWidgetProvider : AppWidgetProvider() {
                 val row = RemoteViews(pkg, R.layout.widget_item)
                 val published = Store.publishedMillis(item)
                 val time = if (published == null) "" else timeLabel(published, now)
-                val hot = if (item.optInt("importance") >= 80) "● " else ""
-                row.setTextViewText(R.id.news_source, hot + item.optString("source"))
+                val importance = item.optInt("importance")
+                val tube = when {
+                    importance >= 80 -> R.drawable.tube_lit
+                    importance >= 60 -> R.drawable.tube_warm
+                    else -> R.drawable.tube_off
+                }
+                row.setImageViewResource(R.id.news_tube, tube)
+                row.setTextViewText(R.id.news_source, item.optString("source"))
                 row.setTextViewText(R.id.news_time, time)
                 row.setTextViewText(R.id.news_summary, item.optString("summary").ifEmpty { item.optString("title") })
                 row.setOnClickFillInIntent(R.id.item_root, Intent().setData(Uri.parse(item.optString("url"))))

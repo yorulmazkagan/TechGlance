@@ -7,7 +7,7 @@ import 'screens/feed_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/saved_screen.dart';
 import 'screens/settings_screen.dart';
-import 'ui/item_tile.dart';
+import 'ui/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,12 +24,7 @@ class TechGlanceApp extends StatelessWidget {
     return MaterialApp(
       title: 'TechGlance',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark, surface: Colors.black),
-        scaffoldBackgroundColor: Colors.black,
-      ),
+      theme: buildTheme(),
       home: Home(state: state),
     );
   }
@@ -109,22 +104,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ];
         return Scaffold(
           appBar: AppBar(
-            title: const Text('TechGlance', style: TextStyle(fontWeight: FontWeight.bold)),
-            backgroundColor: Colors.black,
+            title: const Wordmark(),
             actions: [
               IconButton(icon: const Icon(Icons.settings_outlined), onPressed: _openSettings),
             ],
           ),
           body: SafeArea(child: IndexedStack(index: tab, children: pages)),
           bottomNavigationBar: NavigationBar(
-            backgroundColor: const Color(0xFF0A0A0A),
             selectedIndex: tab,
             onDestinationSelected: _openTab,
             destinations: const [
-              NavigationDestination(icon: Icon(Icons.dynamic_feed_outlined), label: 'Akış'),
-              NavigationDestination(icon: Icon(Icons.wb_twilight_outlined), label: 'Brifing'),
-              NavigationDestination(icon: Icon(Icons.bookmark_border), label: 'Kayıtlı'),
-              NavigationDestination(icon: Icon(Icons.history), label: 'Geçmiş'),
+              NavigationDestination(icon: Icon(Icons.dynamic_feed_outlined), selectedIcon: Icon(Icons.dynamic_feed), label: 'Akış'),
+              NavigationDestination(icon: Icon(Icons.wb_twilight_outlined), selectedIcon: Icon(Icons.wb_twilight), label: 'Brifing'),
+              NavigationDestination(icon: Icon(Icons.bookmark_border), selectedIcon: Icon(Icons.bookmark), label: 'Kayıtlı'),
+              NavigationDestination(icon: Icon(Icons.history), selectedIcon: Icon(Icons.history), label: 'Geçmiş'),
             ],
           ),
         );
