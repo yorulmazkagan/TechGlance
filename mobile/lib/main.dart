@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_state.dart';
+import 'native.dart';
 import 'screens/briefing_screen.dart';
 import 'screens/feed_screen.dart';
 import 'screens/history_screen.dart';
@@ -45,6 +46,7 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> with WidgetsBindingObserver {
   int tab = 0;
+  final visited = <int>{0};
 
   AppState get state => widget.state;
 
@@ -57,11 +59,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Future<void> _start() async {
     try {
-      await state.init();
+      await state.init(onOpenTab: _openTab);
+      _openTab(await Native.launchTab());
       if (state.configured && state.isStale()) await state.refresh();
     } catch (e) {
       debugPrint('start: $e');
     }
+  }
+
+  void _openTab(int index) {
+    if (!mounted || index < 0 || index > 3) return;
+    setState(() {
+      tab = index;
+      visited.add(index);
+    });
   }
 
   @override
@@ -93,7 +104,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           FeedScreen(state: state, openSettings: _openSettings),
           BriefingScreen(state: state),
           SavedScreen(state: state),
-          HistoryScreen(state: state),
+          // Geçmiş, arşivi okuduğu için ilk kez açılana kadar kurulmaz.
+          if (visited.contains(3)) HistoryScreen(state: state) else const SizedBox.shrink(),
         ];
         return Scaffold(
           appBar: AppBar(
@@ -107,7 +119,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           bottomNavigationBar: NavigationBar(
             backgroundColor: const Color(0xFF0A0A0A),
             selectedIndex: tab,
-            onDestinationSelected: (i) => setState(() => tab = i),
+            onDestinationSelected: _openTab,
             destinations: const [
               NavigationDestination(icon: Icon(Icons.dynamic_feed_outlined), label: 'Akış'),
               NavigationDestination(icon: Icon(Icons.wb_twilight_outlined), label: 'Brifing'),

@@ -29,13 +29,8 @@ class _FeedScreenState extends State<FeedScreen> {
         .where((i) => !unreadOnly || !s.isRead(i.id))
         .toList();
     if (byScore) {
-      final dayAgo = DateTime.now().subtract(const Duration(hours: 24));
-      list.sort((a, b) {
-        final ar = (a.publishedAt ?? DateTime(0)).isAfter(dayAgo);
-        final br = (b.publishedAt ?? DateTime(0)).isAfter(dayAgo);
-        if (ar != br) return ar ? -1 : 1;
-        return b.score.compareTo(a.score);
-      });
+      final now = DateTime.now();
+      list.sort((a, b) => s.rankOf(b, now).compareTo(s.rankOf(a, now)));
     } else {
       list.sort((a, b) => (b.publishedAt ?? DateTime(0)).compareTo(a.publishedAt ?? DateTime(0)));
     }

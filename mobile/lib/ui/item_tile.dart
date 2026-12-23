@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../models.dart';
 import 'detail_sheet.dart';
 import 'format.dart';
+import 'vote_buttons.dart';
 
 const accent = Color(0xFF448AFF);
 
@@ -35,7 +36,7 @@ class ItemTile extends StatelessWidget {
       child: Opacity(
         opacity: read ? 0.55 : 1,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -48,6 +49,7 @@ class ItemTile extends StatelessWidget {
                           color: item.importance >= 80 ? accent : Colors.white60)),
                 ),
                 if (state.isBookmarked(item.id)) const Icon(Icons.bookmark, size: 16, color: accent),
+                VoteButtons(item: item, state: state),
               ]),
               const SizedBox(height: 4),
               Text(item.headline, style: theme.textTheme.bodyLarge?.copyWith(height: 1.3)),

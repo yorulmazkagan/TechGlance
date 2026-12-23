@@ -3,11 +3,14 @@ import 'package:flutter/services.dart';
 class Native {
   static const _ch = MethodChannel('techglance/native');
 
-  static void onFeedUpdated(void Function() callback) {
+  static void listen({required void Function() onFeedUpdated, required void Function(int) onOpenTab}) {
     _ch.setMethodCallHandler((call) async {
-      if (call.method == 'feedUpdated') callback();
+      if (call.method == 'feedUpdated') onFeedUpdated();
+      if (call.method == 'openTab') onOpenTab(call.arguments as int? ?? 0);
     });
   }
+
+  static Future<int> launchTab() async => await _ch.invokeMethod<int>('launchTab') ?? 0;
 
   static Future<String?> read(String name) => _ch.invokeMethod<String>('read', {'name': name});
 
@@ -26,6 +29,10 @@ class Native {
 
   static Future<bool> toggleBookmark(String itemJson) async =>
       await _ch.invokeMethod<bool>('toggleBookmark', {'item': itemJson}) ?? false;
+
+  static Future<void> vote(String itemJson, int value) =>
+      _ch.invokeMethod('vote', {'item': itemJson, 'value': value});
+  static Future<void> resetVotes() => _ch.invokeMethod('resetVotes');
 
   static Future<String> testConnection() async => await _ch.invokeMethod<String>('testConnection') ?? '?';
 

@@ -19,11 +19,14 @@ import java.util.concurrent.TimeUnit
 object Work {
     private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    fun enqueueSync(context: Context) {
+    fun enqueueSync(context: Context, delaySeconds: Long = 0) {
         val req = OneTimeWorkRequest.Builder(FeedSyncWorker::class.java)
             .setConstraints(network)
+            .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork("sync", ExistingWorkPolicy.APPEND_OR_REPLACE, req)
+        // REPLACE: başarısız olup beklemeye geçmiş eski bir iş, yenisini bekletmesin.
+        val name = if (delaySeconds > 0) "sync-later" else "sync"
+        WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, req)
     }
 
     fun ensurePeriodic(context: Context) {
@@ -60,13 +63,6 @@ object Work {
         WorkManager.getInstance(context).enqueueUniqueWork("result-$requestId", ExistingWorkPolicy.KEEP, req)
     }
 
-    fun checkBriefing(context: Context, date: String, slot: String) {
-        val req = OneTimeWorkRequest.Builder(BriefingCheckWorker::class.java)
-            .setConstraints(network)
-            .setInputData(Data.Builder().putString("date", date).putString("slot", slot).build())
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork("briefing-$date-$slot", ExistingWorkPolicy.KEEP, req)
-    }
 }
 
 class FeedSyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
@@ -90,7 +86,7 @@ class DispatchWorker(context: Context, params: WorkerParameters) : Worker(contex
         } catch (e: IOException) {
             return if (runAttemptCount < 3) Result.retry() else fail("Bağlantı hatası")
         }
-        if (code != 204) return fail("GitHub HTTP $code")
+        if (code !in 200..299) return fail("GitHub HTTP $code")
         val requestId = inputs["request_id"] ?: ""
         if (requestId.isNotEmpty()) prefs.addPending(requestId, inputs["url"] ?: "", inputs["item_id"] ?: "")
         return Result.success()
@@ -111,18 +107,5 @@ class ResultWorker(context: Context, params: WorkerParameters) : Worker(context,
             false
         }
         return if (ok || runAttemptCount >= 4) Result.success() else Result.retry()
-    }
-}
-
-class BriefingCheckWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
-    override fun doWork(): Result {
-        val date = inputData.getString("date") ?: return Result.failure()
-        val slot = inputData.getString("slot") ?: return Result.failure()
-        val ok = try {
-            FeedSync.fetchBriefing(applicationContext, date, slot)
-        } catch (e: IOException) {
-            false
-        }
-        return if (ok || runAttemptCount >= 2) Result.success() else Result.retry()
     }
 }

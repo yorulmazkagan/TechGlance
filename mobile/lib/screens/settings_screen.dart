@@ -23,7 +23,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final topic = TextEditingController();
   final appRepo = TextEditingController();
   bool breaking = true;
-  bool briefing = true;
   bool showToken = false;
   bool busy = false;
 
@@ -35,9 +34,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     repo.text = '${c['repo'] ?? 'techglance-feed'}';
     token.text = '${c['token'] ?? ''}';
     topic.text = '${c['topic'] ?? ''}';
-    appRepo.text = '${c['appRepo'] ?? ''}';
+    appRepo.text = '${c['appRepo'] ?? ''}'.isEmpty ? 'yorulmazkagan/TechGlance' : '${c['appRepo']}';
     breaking = c['breakingEnabled'] != false;
-    briefing = c['briefingEnabled'] != false;
   }
 
   @override
@@ -58,7 +56,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'topic': topic.text,
         'appRepo': appRepo.text,
         'breakingEnabled': breaking,
-        'briefingEnabled': briefing,
       });
       if (!mounted) return;
       if (test) {
@@ -156,17 +153,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text('Bildirimler', style: theme.textTheme.titleMedium),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Brifing (10:00 ve 22:00)'),
-            value: briefing,
-            onChanged: (v) {
-              setState(() => briefing = v);
-              _save();
-            },
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Son dakika'),
-            subtitle: const Text('Günde en çok 1, gece sessiz'),
+            title: const Text('Çok önemli gelişmeler'),
+            subtitle: const Text('Çoğu gün hiç gelmez. Günde en çok 1, olağanüstü bir olayda 2.'),
             value: breaking,
             onChanged: (v) {
               setState(() => breaking = v);
@@ -187,6 +175,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
             OutlinedButton(onPressed: Native.openAppSettings, child: const Text('Pil tasarrufu')),
             OutlinedButton(onPressed: Native.openNotificationSettings, child: const Text('Bildirim izni')),
           ]),
+          const Divider(height: 32),
+          Text('Beğeniler', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          ListenableBuilder(
+            listenable: widget.state,
+            builder: (context, _) {
+              final values = widget.state.votes.values;
+              return Row(children: [
+                Expanded(
+                  child: Text(
+                    '${values.where((v) => v > 0).length} beğeni, ${values.where((v) => v < 0).length} beğenmeme. '
+                    'Sıralama bunlara göre değişir.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: Colors.white60),
+                  ),
+                ),
+                TextButton(
+                  onPressed: values.isEmpty ? null : widget.state.resetVotes,
+                  child: const Text('Sıfırla'),
+                ),
+              ]);
+            },
+          ),
           const Divider(height: 32),
           Text('Güncelleme', style: theme.textTheme.titleMedium),
           const SizedBox(height: 12),

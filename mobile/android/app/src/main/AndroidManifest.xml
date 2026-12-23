@@ -43,6 +43,7 @@
             android:exported="true"
             android:label="TechGlance ile özetle"
             android:noHistory="true"
+            android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -50,6 +51,22 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".RefreshActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <activity
+            android:name=".LinkActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <meta-data
             android:name="flutterEmbedding"
@@ -88,7 +105,7 @@
         </receiver>
 
         <receiver
-            android:name=".BriefingAlarmReceiver"
+            android:name=".TickReceiver"
             android:exported="false" />
 
         <receiver

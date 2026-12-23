@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import org.json.JSONObject
 import java.io.IOException
+import java.time.Instant
 
 object FeedSync {
     @Volatile
@@ -12,58 +13,77 @@ object FeedSync {
 
     private val lock = Any()
 
+    /** Her sonuçta widget'ı da yeniler; böylece widget ile uygulama hep aynı dosyayı gösterir. */
     fun run(context: Context): String = synchronized(lock) {
         val prefs = TgPrefs(context)
         if (!prefs.configured) return "not_configured"
-        val store = Store(context)
-        val response = try {
-            GitHub(prefs).dataFile("feed/latest.json", if (store.hasLatest()) prefs.latestEtag else null)
+        val result = try {
+            fetchLatest(context, prefs)
         } catch (e: IOException) {
-            prefs.recordSync("error: ${e.javaClass.simpleName}")
-            return "error"
+            "error"
         }
-        when (response.code) {
-            304 -> {
-                prefs.recordSync("not_modified")
-                "not_modified"
-            }
-            200 -> {
-                val body = response.body ?: return "error"
-                val root = runCatching { JSONObject(body) }.getOrNull()
-                if (root == null || root.optInt("v") != 2) {
-                    prefs.recordSync("bad_json")
-                    return "bad_json"
-                }
-                store.writeLatest(body)
-                val arr = root.optJSONArray("items")
-                val items = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-                store.mergeArchive(items)
-                prefs.latestEtag = response.etag ?: ""
-                prefs.recordSync("updated")
-                prefs.recordUpdate()
-                NewsWidgetProvider.updateAll(context)
-                onUpdated?.let { cb -> Handler(Looper.getMainLooper()).post { cb() } }
-                "updated"
-            }
-            else -> {
-                prefs.recordSync("http ${response.code}")
-                "http_${response.code}"
-            }
+        if (result == "updated" || result == "not_modified") {
+            runCatching { syncBriefing(context, prefs) }
+            runCatching { syncWeekly(context, prefs) }
         }
+        prefs.recordSync(result)
+        prefs.busyUntil = 0L
+        NewsWidgetProvider.updateAll(context)
+        if (result == "updated") notifyApp()
+        result
     }
 
-    fun fetchBriefing(context: Context, date: String, slot: String): Boolean {
-        val prefs = TgPrefs(context)
-        if (!prefs.configured) return false
+    private fun fetchLatest(context: Context, prefs: TgPrefs): String {
         val store = Store(context)
-        if (store.hasBriefing(date, slot)) return true
-        val response = GitHub(prefs).dataFile("feed/briefing.json")
-        if (response.code != 200 || response.body == null) return false
-        val root = runCatching { JSONObject(response.body) }.getOrNull() ?: return false
-        if (root.optString("date") != date || root.optString("slot") != slot) return false
+        val response = GitHub(prefs).dataFile("feed/latest.json", if (store.hasLatest()) prefs.latestEtag else null)
+        if (response.code == 304) return "not_modified"
+        if (response.code != 200) return "http_${response.code}"
+        val body = response.body ?: return "bad_json"
+        val root = runCatching { JSONObject(body) }.getOrNull()
+        if (root == null || root.optInt("v") != 2) return "bad_json"
+        store.writeLatest(body)
+        val arr = root.optJSONArray("items")
+        store.mergeArchive(if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optJSONObject(it) })
+        prefs.latestEtag = response.etag ?: ""
+        prefs.recordUpdate()
+        return "updated"
+    }
+
+    /** Brifing push'u kaçarsa buradan tamamlanır. */
+    private fun syncBriefing(context: Context, prefs: TgPrefs) {
+        val response = GitHub(prefs).dataFile("feed/briefing.json", prefs.briefingEtag)
+        if (response.code != 200 || response.body == null) return
+        val root = runCatching { JSONObject(response.body) }.getOrNull() ?: return
         root.put("received_at", System.currentTimeMillis())
-        store.saveBriefing(root)
-        if (prefs.briefingEnabled) Notifier.briefing(context, root)
+        Store(context).saveBriefing(root)
+        prefs.briefingEtag = response.etag ?: ""
+        notifyApp()
+    }
+
+    private fun syncWeekly(context: Context, prefs: TgPrefs) {
+        val response = GitHub(prefs).dataFile("feed/weekly.json", prefs.weeklyEtag)
+        if (response.code != 200 || response.body == null) return
+        val root = runCatching { JSONObject(response.body) }.getOrNull() ?: return
+        Store(context).saveWeekly(root)
+        prefs.weeklyEtag = response.etag ?: ""
+        notifyApp()
+    }
+
+    /** Sunucudaki veri bir saatten eskiyse sunucuyu da çalıştırır. Çalıştırdıysa true döner. */
+    fun askServerIfOld(context: Context): Boolean {
+        val prefs = TgPrefs(context)
+        val now = System.currentTimeMillis()
+        val generated = runCatching { Instant.parse(Store(context).latestGeneratedAt()).toEpochMilli() }.getOrDefault(0L)
+        if (now - generated < TgPrefs.HOUR || !prefs.takeServerRefresh(Store.today(), now)) return false
+        val code = try {
+            GitHub(prefs).dispatch(mapOf("mode" to "on_demand", "kind" to "refresh"))
+        } catch (e: IOException) {
+            return false
+        }
+        if (code !in 200..299) return false
+        prefs.busyUntil = now + 4 * 60 * 1000L
+        NewsWidgetProvider.updateAll(context)
+        Work.enqueueSync(context, delaySeconds = 150)
         return true
     }
 
@@ -77,7 +97,11 @@ object FeedSync {
         result.put("received_at", System.currentTimeMillis())
         Store(context).saveResult(result)
         Notifier.result(context, result)
-        onUpdated?.let { cb -> Handler(Looper.getMainLooper()).post { cb() } }
+        notifyApp()
         return true
+    }
+
+    fun notifyApp() {
+        onUpdated?.let { cb -> Handler(Looper.getMainLooper()).post { cb() } }
     }
 }

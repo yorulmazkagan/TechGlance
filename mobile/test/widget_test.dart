@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,6 +51,8 @@ void mockNative(Map<String, String?> files, Map<String, Object?> config) {
         return <String, Object?>{};
       case 'sync':
         return 'not_modified';
+      case 'launchTab':
+        return 0;
     }
     return null;
   });
@@ -91,6 +94,47 @@ void main() {
     final now = DateTime(2026, 12, 13, 12);
     expect(relativeTime(now.subtract(const Duration(minutes: 5)), now: now), '5 dk');
     expect(relativeTime(now.subtract(const Duration(days: 1, hours: 2)), now: now), 'dün');
+  });
+
+  test('important order lets newer stories rise', () {
+    final now = DateTime(2026, 12, 23, 12);
+    NewsItem item(int score, int hours) => NewsItem(
+        id: '$score', url: '', title: 't', summary: 's', relevance: score, importance: score,
+        publishedAt: now.subtract(Duration(hours: hours)));
+    expect(item(80, 23).rank(now) < item(60, 1).rank(now), isTrue);
+    expect(item(80, 2).rank(now) > item(60, 1).rank(now), isTrue);
+    expect(item(50, -3).rank(now), 50);
+  });
+
+  test('weekly, taste and votes parse', () {
+    final w = Weekly.parseList(jsonEncode([
+      {'from': '2026-12-14', 'to': '2026-12-20', 'items': []},
+      {
+        'from': '2026-12-21',
+        'to': '2026-12-27',
+        'items': [
+          {'id': 'x', 'title': 'T', 'what': 'W', 'why': 'Y', 'url': 'https://u', 'source': 's'}
+        ]
+      },
+    ]));
+    expect(w.first.to, '2026-12-27');
+    expect(parseTaste('{"a": 5, "b": -100.0}')['a'], 5.0);
+    expect(parseVotes('{"a": {"v": -1}}')['a'], -1);
+  });
+
+  testWidgets('disliking sinks the item and is undone by a second tap', (tester) async {
+    mockNative({'latest.json': latest}, {'owner': 'me', 'token': 't', 'repo': 'techglance-feed'});
+    final state = AppState();
+    await tester.pumpWidget(TechGlanceApp(state: state));
+    await tester.pumpAndSettle();
+    final item = state.feed!.items.single;
+    await tester.tap(find.byIcon(Icons.thumb_down_outlined).first);
+    await tester.pumpAndSettle();
+    expect(state.voteOf(item.id), -1);
+    expect(state.rankOf(item, item.publishedAt!) < 0, isTrue);
+    await tester.tap(find.byIcon(Icons.thumb_down).first);
+    await tester.pumpAndSettle();
+    expect(state.voteOf(item.id), 0);
   });
 
   testWidgets('shows setup when not configured', (tester) async {

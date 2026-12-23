@@ -7,26 +7,52 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.text.format.DateUtils
 import android.widget.RemoteViews
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 class NewsWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { update(context, manager, it) }
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH) Work.enqueueSync(context)
+    override fun onEnabled(context: Context) {
+        Ticker.schedule(context)
+        Work.enqueueSync(context)
     }
 
     companion object {
-        const val ACTION_REFRESH = "com.kagan.techglance.WIDGET_REFRESH"
         private const val MAX_ITEMS = 20
         private val clock = DateTimeFormatter.ofPattern("HH:mm")
+
+        private val dayMonth = DateTimeFormatter.ofPattern("dd.MM")
+
+        /** Bugünse saat, değilse tarih. "5 dk önce" gibi yazılar widget çizildikten sonra yanlış kalıyordu. */
+        private fun timeLabel(published: Long, now: Long): String {
+            val zone = ZoneId.systemDefault()
+            val time = Instant.ofEpochMilli(published).atZone(zone)
+            val days = ChronoUnit.DAYS.between(time.toLocalDate(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
+            return when {
+                days <= 0L -> clock.format(time)
+                days == 1L -> "dün"
+                else -> dayMonth.format(time)
+            }
+        }
+
+        private fun header(prefs: TgPrefs): String {
+            if (System.currentTimeMillis() < prefs.busyUntil) return "yenileniyor…"
+            val result = prefs.lastSyncResult
+            return when {
+                !prefs.configured -> "ayar gerekli"
+                prefs.lastSyncAt == 0L -> ""
+                result == "error" -> "bağlantı yok"
+                result == "http_401" || result == "http_403" -> "token hatası"
+                result.startsWith("http_") || result == "bad_json" -> "sunucu hatası"
+                else -> "kontrol " + clock.format(Instant.ofEpochMilli(prefs.lastSyncAt).atZone(ZoneId.systemDefault()))
+            }
+        }
 
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -43,8 +69,7 @@ class NewsWidgetProvider : AppWidgetProvider() {
             for (item in store.widgetItems(MAX_ITEMS)) {
                 val row = RemoteViews(pkg, R.layout.widget_item)
                 val published = Store.publishedMillis(item)
-                val time = if (published == null) "" else DateUtils.getRelativeTimeSpanString(
-                    published, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+                val time = if (published == null) "" else timeLabel(published, now)
                 val hot = if (item.optInt("importance") >= 80) "● " else ""
                 row.setTextViewText(R.id.news_source, hot + item.optString("source"))
                 row.setTextViewText(R.id.news_time, time)
@@ -55,20 +80,16 @@ class NewsWidgetProvider : AppWidgetProvider() {
             views.setRemoteAdapter(R.id.widget_list_view, builder.build())
             views.setEmptyView(R.id.widget_list_view, R.id.empty_view)
             views.setPendingIntentTemplate(R.id.widget_list_view, PendingIntent.getActivity(
-                context, widgetId, Intent(Intent.ACTION_VIEW),
+                context, widgetId, Intent(context, LinkActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE))
 
-            val generated = store.latestGeneratedAt()
-            val stamp = runCatching {
-                clock.format(Instant.parse(generated).atZone(ZoneId.systemDefault()))
-            }.getOrDefault("")
-            views.setTextViewText(R.id.widget_updated, stamp)
+            views.setTextViewText(R.id.widget_updated, header(TgPrefs(context)))
 
             val open = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             views.setOnClickPendingIntent(R.id.header_container, open)
-            val refresh = PendingIntent.getBroadcast(context, 2,
-                Intent(context, NewsWidgetProvider::class.java).setAction(ACTION_REFRESH),
+            val refresh = PendingIntent.getActivity(context, 2,
+                Intent(context, RefreshActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             views.setOnClickPendingIntent(R.id.refresh_btn, refresh)
             manager.updateAppWidget(widgetId, views)

@@ -5,6 +5,7 @@ import '../models.dart';
 import '../native.dart';
 import 'format.dart';
 import 'links.dart';
+import 'vote_buttons.dart';
 
 Future<void> showDetail(BuildContext context, NewsItem item, AppState state) {
   state.markRead(item.id);
@@ -81,7 +82,15 @@ class _Detail extends StatelessWidget {
           Text('Ayrıca: ${item.alsoIn.join(', ')}',
               style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54)),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: Text('Bu tür haberleri görmek ister misin?',
+                style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54)),
+          ),
+          VoteButtons(item: item, state: state, size: 22),
+        ]),
+        const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.icon(
             onPressed: () => openLink(context, item.url),

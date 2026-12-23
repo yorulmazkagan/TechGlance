@@ -18,7 +18,8 @@ import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
-private val READABLE = setOf("latest.json", "archive.json", "briefings.json", "results.json", "bookmarks.json")
+private val READABLE = setOf("latest.json", "archive.json", "briefings.json", "results.json", "bookmarks.json",
+    "votes.json", "taste.json", "weeklies.json")
 
 class MainActivity : FlutterActivity() {
     private val io = Executors.newSingleThreadExecutor()
@@ -28,7 +29,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notifier.ensureChannels(this)
-        Alarms.scheduleNext(this)
+        Ticker.schedule(this)
         Work.ensurePeriodic(this)
         Topics.sync(this)
         if (Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(this)) {
@@ -44,9 +45,16 @@ class MainActivity : FlutterActivity() {
         FeedSync.onUpdated = { channel?.invokeMethod("feedUpdated", null) }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        channel?.invokeMethod("openTab", intent.getIntExtra(EXTRA_TAB, 0))
+    }
+
     override fun onDestroy() {
         FeedSync.onUpdated = null
         channel = null
+        io.shutdown()
         super.onDestroy()
     }
 
@@ -70,6 +78,7 @@ class MainActivity : FlutterActivity() {
                 if (name !in READABLE) result.error("native", "bilinmeyen dosya: $name", null)
                 else background(result) { store.read(name) }
             }
+            "launchTab" -> result.success(intent?.getIntExtra(EXTRA_TAB, 0) ?: 0)
             "getConfig" -> result.success(prefs.toMap())
             "setConfig" -> {
                 call.argument<String>("owner")?.let { prefs.owner = it }
@@ -78,7 +87,6 @@ class MainActivity : FlutterActivity() {
                 call.argument<String>("topic")?.let { prefs.topic = it }
                 call.argument<String>("appRepo")?.let { prefs.appRepo = it }
                 call.argument<Boolean>("breakingEnabled")?.let { prefs.breakingEnabled = it }
-                call.argument<Boolean>("briefingEnabled")?.let { prefs.briefingEnabled = it }
                 Topics.sync(this)
                 result.success(true)
             }
@@ -101,6 +109,16 @@ class MainActivity : FlutterActivity() {
             }
             "toggleBookmark" -> background(result) {
                 store.toggleBookmark(JSONObject(call.argument<String>("item") ?: "{}"))
+            }
+            "vote" -> background(result) {
+                store.vote(JSONObject(call.argument<String>("item") ?: "{}"), call.argument<Int>("value") ?: 0)
+                NewsWidgetProvider.updateAll(this)
+                true
+            }
+            "resetVotes" -> background(result) {
+                store.resetVotes()
+                NewsWidgetProvider.updateAll(this)
+                true
             }
             "testConnection" -> background(result) {
                 val r = GitHub(prefs).dataFile("feed/latest.json")
@@ -152,6 +170,10 @@ class MainActivity : FlutterActivity() {
             }
             else -> result.notImplemented()
         }
+    }
+
+    companion object {
+        const val EXTRA_TAB = "tab"
     }
 
     private fun openAppDetails() {

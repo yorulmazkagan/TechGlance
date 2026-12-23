@@ -8,9 +8,11 @@ Kişisel kullanım için yazılmış bir Android teknoloji haberleri uygulaması
 | Özellik | Nasıl çalışır |
 |---|---|
 | Akış | Son 72 saatin haberleri; "Önemli" ya da "En yeni" sıralaması, kategori ve okunmamış filtresi |
-| Widget | Son 24 saatin en önemli 20 haberi. Yalnızca yeni veri gelince yenilenir; zamanlayıcı yoktur |
-| Brifing | 10:00 ve 22:00'de günün en önemli 2 gelişmesi. Sunucu kendi kaynaklarını da tarar |
-| Son dakika | Önem puanı 90 ve üstü, günde en çok 1 kez, gece sessiz |
+| Widget | Uygulamadaki "Önemli" sırasıyla ilk 20 haber. Yenile düğmesi gerekirse sunucuyu da çalıştırır |
+| Brifing | 10:00 ve 22:00'de günün en önemli 2 gelişmesi sessizce Brifing sekmesine eklenir |
+| Beğeni | 👍 / 👎 ile telefon hangi konuları sevdiğini öğrenir; akış ve widget sırası buna göre değişir |
+| Haftanın özeti | Pazar sabahı haftanın en önemli 5 olayı Brifing sekmesine eklenir |
+| Bildirim | Yalnızca çok önemli olaylarda; günde en çok 1, olağanüstü bir olayda 2. Gece sessiz |
 | Link özetle | Herhangi bir uygulamadan "Paylaş → TechGlance ile özetle"; sonuç yaklaşık 1 dakikada bildirim olarak gelir |
 | Derin özet | Ayrıntısı olmayan bir habere 3 maddelik açıklama ister |
 | Sonra oku | Habere uzun basarak ya da bildirimdeki düğmeyle kaydedilir |

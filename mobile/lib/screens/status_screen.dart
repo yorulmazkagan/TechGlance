@@ -58,7 +58,7 @@ class _StatusScreenState extends State<StatusScreen> {
         _row('Sunucu durumu', feed?.status ?? '-', ok: feed?.status == 'ok'),
         _row('Sunucu güncellemesi', ago(feed?.generatedAt)),
         _row('Model', feed?.model ?? '-'),
-        _row('Bugünkü kota', 'özet ${quota['regular'] ?? 0}/12 · brifing ${quota['briefing'] ?? 0}/2 · istek ${quota['ondemand'] ?? 0}/10'),
+        _row('Bugünkü kota', 'özet ${quota['regular'] ?? 0}/16 · istek ${quota['ondemand'] ?? 0}/10'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Text('Kaynaklar', style: theme.textTheme.titleSmall),

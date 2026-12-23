@@ -58,35 +58,19 @@ Bunlar yapılmazsa uygulama kapalıyken bildirimler gelmeyebilir. Üçü de Ayar
 
 - **Otomatik başlatma:** açık.
 - **Pil tasarrufu:** "Kısıtlama yok".
-- **Bildirimler:** açık. "Brifing" ve "Son dakika" kanallarında kilit ekranı ve kayan bildirim izinleri de açık olmalı.
+- **Bildirimler:** açık. "Çok önemli gelişme" kanalında kilit ekranı ve kayan bildirim izinleri de açık olmalı.
 - Son uygulamalar ekranında TechGlance kartını aşağı çekip **kilitle**. Böylece MIUI temizlik yaparken uygulamayı kapatmaz.
 
 ## 8. Doğrulama
 
 - Actions → run → `regular` çalıştır. 1–2 dakika içinde telefonda Sistem durumu → "Son push: sync" görünmeli. Widget kendiliğinden yenilenmeli.
-- Actions → run → `briefing` çalıştır. İki brifing bildirimi gelmeli.
+- Actions → run → `briefing` çalıştır. Brifing sekmesine iki haber eklenmeli (bildirim gelmez).
 - Chrome'da bir makaleyi paylaş → TechGlance ile özetle. Yaklaşık 1 dakika içinde "Özet hazır" bildirimi gelmeli.
 
-## İsteğe bağlı: APK'yı GitHub'da derlemek
+## APK'yı GitHub'da derlemek
 
-`apk.yml`, `v2.*` etiketi itildiğinde imzalı APK'yı Releases'a koyar. Bunun için TechGlance reposuna şu secret'lar eklenmeli:
+`mobile/` altında bir değişiklik `main` ya da `v2` dalına gönderilince `apk.yml` çalışır ve APK'yı Releases sayfasına koyar.
+TechGlance reposunda iki secret gerekir:
 
-- `GOOGLE_SERVICES_JSON`: `base64 -w0 google-services.json` çıktısı.
-- `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-
-Anahtar deposu şu komutla oluşturulur:
-
-```bash
-keytool -genkey -v -keystore ~/techglance.jks -keyalg RSA -keysize 2048 -validity 10000 -alias techglance
-```
-
-Yerelde de aynı anahtarla imzalamak için `mobile/android/key.properties` dosyasını oluştur:
-
-```
-storeFile=/home/<kullanıcı>/techglance.jks
-storePassword=...
-keyAlias=techglance
-keyPassword=...
-```
-
-Repo ortak hesapta olduğu için bu kısım zorunlu değil; yerelde derleyip `adb` ile kurmak yeterli.
+- `KEYSTORE_BASE64`: `base64 -w0 ~/.android/debug.keystore` çıktısı. Aynı anahtar kullanıldığı için yeni sürüm eskisinin üzerine kurulur.
+- `GOOGLE_SERVICES_JSON`: `google-services.json` dosyasının tamamı.

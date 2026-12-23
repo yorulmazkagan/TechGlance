@@ -23,6 +23,7 @@ class NewsItem {
     this.publishedAt,
     this.confidence = 'low',
     this.ai = false,
+    this.tags = const [],
   });
 
   final String id;
@@ -38,8 +39,16 @@ class NewsItem {
   final DateTime? publishedAt;
   final String confidence;
   final bool ai;
+  final List<String> tags;
 
-  double get score => 0.6 * relevance + 0.4 * importance;
+  double get score => 0.4 * relevance + 0.6 * importance;
+
+  /// "Önemli" sıralaması. Haber eskidikçe saat başına 1,5 puan düşer.
+  /// Widget'taki Store.rank ile aynı formül olmalı; yoksa ikisi farklı haber gösterir.
+  double rank(DateTime now) {
+    final minutes = now.difference(publishedAt ?? now).inMinutes;
+    return score - 1.5 * (minutes < 0 ? 0 : minutes) / 60;
+  }
 
   String get headline => summary.isNotEmpty ? summary : title;
 
@@ -57,6 +66,7 @@ class NewsItem {
         publishedAt: _date(j['published_at']),
         confidence: '${j['confidence'] ?? 'low'}',
         ai: j['ai'] == true,
+        tags: _strings(j['tags']),
       );
 
   Map<String, dynamic> toBookmark() => {
@@ -71,6 +81,7 @@ class NewsItem {
         'relevance': relevance,
         'published_at': publishedAt?.toUtc().toIso8601String(),
         'ai': ai,
+        'tags': tags,
       };
 }
 
@@ -160,6 +171,30 @@ class Briefing {
     ];
   }
 }
+
+class Weekly {
+  Weekly(this.from, this.to, this.items);
+  final String from;
+  final String to;
+  final List<BriefingItem> items;
+
+  static List<Weekly> parseList(String? text) {
+    if (text == null || text.isEmpty) return [];
+    return [
+      for (final w in jsonDecode(text) as List)
+        Weekly('${w['from'] ?? ''}', '${w['to'] ?? ''}',
+            [for (final i in (w['items'] as List? ?? const [])) BriefingItem.fromJson(i as Map<String, dynamic>)])
+    ]..sort((a, b) => b.to.compareTo(a.to));
+  }
+}
+
+Map<String, double> parseTaste(String? text) => text == null || text.isEmpty
+    ? {}
+    : (jsonDecode(text) as Map<String, dynamic>).map((k, v) => MapEntry(k, (v as num).toDouble()));
+
+Map<String, int> parseVotes(String? text) => text == null || text.isEmpty
+    ? {}
+    : (jsonDecode(text) as Map<String, dynamic>).map((k, v) => MapEntry(k, _int((v as Map)['v'])));
 
 class OnDemandResult {
   OnDemandResult(this.requestId, this.itemId, this.url, this.ok, this.title, this.summary, this.details,

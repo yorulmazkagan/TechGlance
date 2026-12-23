@@ -8,35 +8,31 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import org.json.JSONObject
-import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
-object Alarms {
-    private val times = listOf(LocalTime.of(10, 15), LocalTime.of(22, 15))
+/**
+ * Widget'taki saatleri tazeler ve kaçan push'ları yakalar. RTC (WAKEUP değil) olduğu için telefonu
+ * uyandırmaz; ekran zaten açılmışken çalışır.
+ */
+object Ticker {
+    private const val STALE = 150 * 60 * 1000L
 
-    fun scheduleNext(context: Context) {
-        val zone = ZoneId.systemDefault()
-        val now = ZonedDateTime.now(zone)
-        val next = (0..1).flatMap { day -> times.map { ZonedDateTime.of(LocalDate.now(zone).plusDays(day.toLong()), it, zone) } }
-            .first { it.isAfter(now) }
-        val pi = PendingIntent.getBroadcast(context, 100, Intent(context, BriefingAlarmReceiver::class.java),
+    fun schedule(context: Context) {
+        val pi = PendingIntent.getBroadcast(context, 101, Intent(context, TickReceiver::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        context.getSystemService(AlarmManager::class.java)
-            .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toInstant().toEpochMilli(), pi)
+        context.getSystemService(AlarmManager::class.java).setInexactRepeating(AlarmManager.RTC,
+            System.currentTimeMillis() + AlarmManager.INTERVAL_HALF_HOUR, AlarmManager.INTERVAL_HALF_HOUR, pi)
     }
 
-    fun slotNow(): String = if (LocalTime.now().hour < 16) "morning" else "evening"
+    fun tick(context: Context) {
+        NewsWidgetProvider.updateAll(context)
+        val age = System.currentTimeMillis() - TgPrefs(context).lastSyncAt
+        if (age > STALE && LocalTime.now().hour >= 7) Work.enqueueSync(context)
+    }
 }
 
-class BriefingAlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val date = Store.today()
-        val slot = Alarms.slotNow()
-        if (!Store(context).hasBriefing(date, slot)) Work.checkBriefing(context, date, slot)
-        Alarms.scheduleNext(context)
-    }
+class TickReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = Ticker.tick(context)
 }
 
 class BootReceiver : BroadcastReceiver() {
@@ -44,7 +40,8 @@ class BootReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 Notifier.ensureChannels(context)
-                Alarms.scheduleNext(context)
+                Ticker.schedule(context)
+                NewsWidgetProvider.updateAll(context)
                 Work.ensurePeriodic(context)
                 Topics.sync(context)
             }

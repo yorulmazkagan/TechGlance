@@ -13,20 +13,25 @@ class TgMessagingService : FirebaseMessagingService() {
         val prefs = TgPrefs(this)
         prefs.recordPush(type)
         when (type) {
-            "sync" -> Work.enqueueSync(this)
+            "sync" -> syncNow()
             "breaking" -> {
-                if (prefs.breakingEnabled) Notifier.breaking(this, data)
-                Work.enqueueSync(this)
+                if (prefs.breakingEnabled && prefs.takeAlertSlot(Store.today())) Notifier.alert(this, data)
+                syncNow()
             }
-            "briefing" -> {
+            // Brifing sessizdir: yalnızca uygulamadaki sekmeye kaydedilir.
+            "briefing", "briefing_ready" -> {
                 val store = Store(this)
-                val entry = store.briefingFromPush(data)
-                store.saveBriefing(entry)
-                if (prefs.briefingEnabled) Notifier.briefing(this, entry)
-                Work.enqueueSync(this)
+                store.saveBriefing(store.briefingFromPush(data))
+                FeedSync.notifyApp()
+                syncNow()
             }
             "ondemand_ready" -> data["request_id"]?.let { Work.fetchResult(this, it) }
         }
+    }
+
+    /** Bu metot zaten arka plan iş parçacığında çalışır; işi kuyruğa atmak MIUI'de saatlerce gecikebiliyordu. */
+    private fun syncNow() {
+        if (FeedSync.run(this) == "error") Work.enqueueSync(this)
     }
 
     override fun onNewToken(token: String) {
